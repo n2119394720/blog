@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+
+{% block title %}写新文章 - 我的博客{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <h1>✍️ 写新文章</h1>
+    
+    <div class="editor-hint">
+        💡 支持 Markdown 格式，可以使用 # 标题、**粗体**、*斜体*、- 列表等语法
+    </div>
+    
+    <form method="POST" class="post-form">
+        <div class="form-group">
+            <label for="title">标题 *</label>
+            <input type="text" id="title" name="title" required placeholder="输入文章标题">
+        </div>
+        
+        <div class="form-row">
+            <div class="form-group">
+                <label for="category_id">文章分类</label>
+                <select id="category_id" name="category_id">
+                    <option value="">不选择分类</option>
+                    {% for category in categories %}
+                    <option value="{{ category.id }}">{{ category.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="tags">标签</label>
+                <input type="text" id="tags" name="tags" placeholder="多个标签用逗号分隔，如：Python, Flask, 教程">
+            </div>
+        </div>
+        
+        <div class="form-group">
+            <label for="content">内容 *（Markdown格式）</label>
+            <div class="editor-container">
+                <div class="editor-tabs">
+                    <button type="button" class="tab-btn active" onclick="switchTab('edit')">✏️ 编辑</button>
+                    <button type="button" class="tab-btn" onclick="switchTab('preview')">👁️ 预览</button>
+                </div>
+                <textarea id="content" name="content" rows="20" required placeholder="# 在这里写下你的文章内容...\n\n## 可以使用 Markdown 语法\n\n- 列表项1\n- 列表项2\n\n**粗体文本**\n\n*斜体文本*"></textarea>
+                <div id="preview" class="markdown-preview" style="display:none;"></div>
+            </div>
+        </div>
+        
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">发布文章</button>
+            <a href="{{ url_for('index') }}" class="btn btn-cancel">取消</a>
+        </div>
+    </form>
+</div>
+
+<style>
+    .form-container {
+        background: white;
+        padding: 3rem;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        max-width: 900px;
+        margin: 0 auto;
+    }
+    
+    .form-container h1 {
+        margin-bottom: 1rem;
+        color: #333;
+    }
+    
+    .editor-hint {
+        background: #e3f2fd;
+        padding: 1rem;
+        border-radius: 4px;
+        margin-bottom: 2rem;
+        color: #1976d2;
+        font-size: 0.95rem;
+    }
+    
+    .post-form .form-group {
+        margin-bottom: 1.5rem;
+    }
+    
+    .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.5rem;
+    }
+    
+    .post-form label {
+        display: block;
+        margin-bottom: 0.5rem;
+        font-weight: bold;
+        color: #555;
+    }
+    
+    .post-form input,
+    .post-form textarea,
+    .post-form select {
+        width: 100%;
+        padding: 0.8rem;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 1rem;
+        font-family: inherit;
+    }
+    
+    .post-form input:focus,
+    .post-form textarea:focus,
+    .post-form select:focus {
+        outline: none;
+        border-color: #667eea;
+    }
+    
+    .post-form textarea {
+        resize: vertical;
+        line-height: 1.8;
+    }
+    
+    /* Markdown编辑器容器 */
+    .editor-container {
+        position: relative;
+    }
+    
+    .editor-tabs {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 0.5rem;
+    }
+    
+    .tab-btn {
+        padding: 0.5rem 1rem;
+        border: 1px solid #ddd;
+        background: white;
+        border-radius: 4px 4px 0 0;
+        cursor: pointer;
+        font-size: 0.9rem;
+        transition: all 0.2s;
+    }
+    
+    .tab-btn.active {
+        background: #667eea;
+        color: white;
+        border-color: #667eea;
+    }
+    
+    .tab-btn:hover:not(.active) {
+        background: #f0f0f0;
+    }
+    
+    .markdown-preview {
+        min-height: 400px;
+        padding: 1rem;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        background: white;
+        line-height: 1.8;
+    }
+    
+    .markdown-preview h1, .markdown-preview h2, .markdown-preview h3,
+    .markdown-preview h4, .markdown-preview h5, .markdown-preview h6 {
+        margin-top: 1.5rem;
+        margin-bottom: 1rem;
+        font-weight: bold;
+        color: #333;
+    }
+    
+    .markdown-preview h1 { font-size: 2em; border-bottom: 2px solid #eee; padding-bottom: 0.5rem; }
+    .markdown-preview h2 { font-size: 1.7em; border-bottom: 1px solid #eee; padding-bottom: 0.4rem; }
+    .markdown-preview h3 { font-size: 1.4em; }
+    .markdown-preview h4 { font-size: 1.2em; }
+    
+    .markdown-preview p {
+        margin: 1rem 0;
+    }
+    
+    .markdown-preview ul, .markdown-preview ol {
+        margin: 1rem 0;
+        padding-left: 2rem;
+    }
+    
+    .markdown-preview li {
+        margin: 0.5rem 0;
+    }
+    
+    .markdown-preview code {
+        background: #f6f8fa;
+        padding: 0.2rem 0.4rem;
+        border-radius: 3px;
+        font-family: 'Courier New', monospace;
+        font-size: 0.9em;
+    }
+    
+    .markdown-preview pre {
+        background: #f6f8fa;
+        padding: 1rem;
+        border-radius: 5px;
+        overflow-x: auto;
+        margin: 1rem 0;
+    }
+    
+    .markdown-preview pre code {
+        background: none;
+        padding: 0;
+    }
+    
+    .markdown-preview blockquote {
+        border-left: 4px solid #667eea;
+        padding-left: 1rem;
+        margin: 1rem 0;
+        color: #666;
+        font-style: italic;
+    }
+    
+    .markdown-preview a {
+        color: #667eea;
+        text-decoration: none;
+    }
+    
+    .markdown-preview a:hover {
+        text-decoration: underline;
+    }
+    
+    .form-actions {
+        display: flex;
+        gap: 1rem;
+        margin-top: 2rem;
+    }
+    
+    .btn {
+        padding: 0.8rem 2rem;
+        border: none;
+        border-radius: 4px;
+        font-size: 1rem;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+        transition: opacity 0.3s;
+    }
+    
+    .btn:hover {
+        opacity: 0.9;
+    }
+    
+    .btn-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+    }
+    
+    .btn-cancel {
+        background: #6c757d;
+        color: white;
+    }
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>
+// 切换编辑/预览标签
+function switchTab(tab) {
+    const textarea = document.getElementById('content');
+    const preview = document.getElementById('preview');
+    const editBtn = document.querySelector('.tab-btn:nth-child(1)');
+    const previewBtn = document.querySelector('.tab-btn:nth-child(2)');
+    
+    if (tab === 'edit') {
+        textarea.style.display = 'block';
+        preview.style.display = 'none';
+        editBtn.classList.add('active');
+        previewBtn.classList.remove('active');
+    } else {
+        // 渲染 Markdown
+        preview.innerHTML = marked.parse(textarea.value);
+        textarea.style.display = 'none';
+        preview.style.display = 'block';
+        editBtn.classList.remove('active');
+        previewBtn.classList.add('active');
+    }
+}
+
+// 实时预览（可选：在编辑时自动更新预览）
+document.getElementById('content').addEventListener('input', function() {
+    const preview = document.getElementById('preview');
+    if (preview.style.display !== 'none') {
+        preview.innerHTML = marked.parse(this.value);
+    }
+});
+</script>
+{% endblock %}

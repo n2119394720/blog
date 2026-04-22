@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}我的博客{% endblock %}</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+        
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem 0;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        header h1 {
+            margin-bottom: 0.5rem;
+        }
+        
+        nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 1rem;
+        }
+        
+        nav a {
+            color: white;
+            text-decoration: none;
+            margin-left: 1.5rem;
+            transition: opacity 0.3s;
+            position: relative;
+        }
+        
+        .notification-badge {
+            position: absolute;
+            top: -8px;
+            right: -12px;
+            background: #ff4757;
+            color: white;
+            border-radius: 50%;
+            padding: 2px 6px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            min-width: 18px;
+            text-align: center;
+        }
+        
+        nav a:hover {
+            opacity: 0.8;
+        }
+        
+        .search-form {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .search-form input {
+            padding: 0.5rem;
+            border: none;
+            border-radius: 4px;
+            width: 250px;
+        }
+        
+        .search-form button {
+            padding: 0.5rem 1rem;
+            background: rgba(255,255,255,0.2);
+            border: 1px solid white;
+            color: white;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        main {
+            padding: 2rem 0;
+        }
+        
+        .flash-messages {
+            margin: 1rem 0;
+        }
+        
+        .flash {
+            padding: 1rem;
+            border-radius: 4px;
+            margin-bottom: 0.5rem;
+        }
+        
+        .flash.success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .flash.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        footer {
+            background: #333;
+            color: white;
+            text-align: center;
+            padding: 1.5rem 0;
+            margin-top: 3rem;
+        }
+        
+        @media (max-width: 768px) {
+            nav {
+                flex-direction: column;
+                gap: 1rem;
+            }
+            
+            .search-form input {
+                width: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>📝 Lucas Blog</h1>
+            <nav>
+                <div>
+                    <a href="{{ url_for('index') }}">首页</a>
+                    {% if current_user.is_authenticated %}
+                        <a href="{{ url_for('new_post') }}">写文章</a>
+                        <a href="{{ url_for('manage_categories') }}">分类管理</a>
+                        <a href="{{ url_for('profile') }}">
+                            个人中心
+                            {% set unread_count = get_unread_count() %}
+                            {% if unread_count > 0 %}
+                                <span class="notification-badge">{{ unread_count }}</span>
+                            {% endif %}
+                        </a>
+                        <a href="{{ url_for('logout') }}">退出</a>
+                    {% else %}
+                        <!--<a href="{{ url_for('login') }}">登录</a>-->
+                    {% endif %}
+                </div>
+                <form method="GET" action="{{ url_for('index') }}" class="search-form">
+                    <input type="text" name="search" placeholder="搜索文章..." value="{{ search if search else '' }}">
+                    <button type="submit">搜索</button>
+                </form>
+            </nav>
+        </div>
+    </header>
+    
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+    
+    <!-- Toast 消息提示 -->
+    <div id="toast-container" style="position:fixed;top:20px;right:20px;z-index:9999;"></div>
+    
+    <footer>
+        <div class="container">
+            <p>&copy; 2026 Lucas Blog. All rights reserved.</p>
+        </div>
+    </footer>
+    
+    <script>
+    // Toast 消息提示函数
+    function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        
+        // 设置样式
+        toast.style.cssText = `
+            padding: 1rem 1.5rem;
+            margin-bottom: 0.5rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            color: white;
+            font-size: 1rem;
+            animation: slideIn 0.3s ease-out;
+            min-width: 250px;
+            max-width: 400px;
+        `;
+        
+        // 根据类型设置颜色
+        if (type === 'success') {
+            toast.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+        } else if (type === 'error') {
+            toast.style.background = 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)';
+        } else {
+            toast.style.background = 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)';
+        }
+        
+        toast.textContent = message;
+        container.appendChild(toast);
+        
+        // 3秒后自动消失
+        setTimeout(() => {
+            toast.style.animation = 'slideOut 0.3s ease-out';
+            setTimeout(() => {
+                container.removeChild(toast);
+            }, 300);
+        }, 3000);
+    }
+    
+    // 添加动画
+    const style = document.createElement('style');
+    style.textContent = `
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        @keyframes slideOut {
+            from {
+                transform: translateX(0);
+                opacity: 1;
+            }
+            to {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+        }
+    `;
+    document.head.appendChild(style);
+    
+    // 页面加载时检查是否有 flash 消息
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                showToast('{{ message }}', '{{ category }}');
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+    </script>
+</body>
+</html>

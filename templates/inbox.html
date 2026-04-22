@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+
+{% block title %}评论信箱 - 我的博客{% endblock %}
+
+{% block content %}
+<div class="inbox-container">
+    <h1>📬 评论信箱</h1>
+    
+    <div class="inbox-stats">
+        <div class="stat-card">
+            <div class="stat-number">{{ comments|length }}</div>
+            <div class="stat-label">总评论数</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">{{ comments|selectattr('parent_id', 'none')|list|length }}</div>
+            <div class="stat-label">主评论</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">{{ comments|rejectattr('parent_id', 'none')|list|length }}</div>
+            <div class="stat-label">回复评论</div>
+        </div>
+    </div>
+    
+    <div class="comments-list">
+        {% if comments %}
+            {% for comment in comments %}
+            <div class="comment-item {% if not comment.is_read %}unread{% endif %}">
+                <div class="comment-header">
+                    <div class="comment-author-info">
+                        <strong class="author-name">{{ comment.author_name }}</strong>
+                        <span class="author-email">{{ comment.author_email }}</span>
+                    </div>
+                    <span class="comment-date">{{ comment.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                </div>
+                
+                <div class="comment-post-link">
+                    📄 评论于：<a href="{{ url_for('post', post_id=comment.post_id) }}#comment-{{ comment.id }}">
+                        {{ comment.post.title }}
+                    </a>
+                </div>
+                
+                {% if comment.parent_id %}
+                <div class="reply-to-info">
+                    ↩️ 回复给：{{ comment.parent.author_name }}
+                </div>
+                {% endif %}
+                
+                <div class="comment-content">
+                    {{ comment.content | replace('\n', '<br>') | safe }}
+                </div>
+                
+                <div class="comment-actions">
+                    <a href="{{ url_for('post', post_id=comment.post_id) }}#comment-{{ comment.id }}" class="action-btn view-btn">
+                        👁️ 查看评论
+                    </a>
+                    <form method="POST" action="{{ url_for('delete_comment', comment_id=comment.id) }}" 
+                          style="display:inline;" 
+                          onsubmit="return confirm('确定要删除这条评论吗？')">
+                        <button type="submit" class="action-btn delete-btn">🗑️ 删除</button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-inbox">
+                <div class="empty-icon">📭</div>
+                <p>还没有任何评论</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+    .inbox-container {
+        max-width: 1000px;
+        margin: 0 auto;
+    }
+    
+    .inbox-container h1 {
+        margin-bottom: 2rem;
+        color: #333;
+    }
+    
+    .inbox-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+    }
+    
+    .stat-card {
+        background: white;
+        padding: 1.5rem;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        text-align: center;
+    }
+    
+    .stat-number {
+        font-size: 2.5rem;
+        font-weight: bold;
+        color: #667eea;
+        margin-bottom: 0.5rem;
+    }
+    
+    .stat-label {
+        color: #666;
+        font-size: 0.9rem;
+    }
+    
+    .comments-list {
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        overflow: hidden;
+    }
+    
+    .comment-item {
+        padding: 1.5rem;
+        border-bottom: 1px solid #eee;
+        transition: background-color 0.2s;
+    }
+    
+    .comment-item:last-child {
+        border-bottom: none;
+    }
+    
+    .comment-item.unread {
+        background-color: #f0f4ff;
+        border-left: 4px solid #667eea;
+    }
+    
+    .comment-item:hover {
+        background-color: #f9f9f9;
+    }
+    
+    .comment-item.unread:hover {
+        background-color: #e8eeff;
+    }
+    
+    .comment-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 0.8rem;
+    }
+    
+    .comment-author-info {
+        flex: 1;
+    }
+    
+    .author-name {
+        font-size: 1.1rem;
+        color: #333;
+        display: block;
+        margin-bottom: 0.3rem;
+    }
+    
+    .author-email {
+        color: #999;
+        font-size: 0.85rem;
+    }
+    
+    .comment-date {
+        color: #999;
+        font-size: 0.85rem;
+        white-space: nowrap;
+        margin-left: 1rem;
+    }
+    
+    .comment-post-link {
+        margin-bottom: 0.8rem;
+        padding: 0.5rem;
+        background: #f8f9fa;
+        border-radius: 4px;
+        font-size: 0.9rem;
+    }
+    
+    .comment-post-link a {
+        color: #667eea;
+        text-decoration: none;
+        font-weight: bold;
+    }
+    
+    .comment-post-link a:hover {
+        text-decoration: underline;
+    }
+    
+    .reply-to-info {
+        color: #667eea;
+        font-size: 0.9rem;
+        margin-bottom: 0.8rem;
+        padding: 0.5rem;
+        background: #f0f4ff;
+        border-radius: 4px;
+    }
+    
+    .comment-content {
+        color: #555;
+        line-height: 1.8;
+        margin-bottom: 1rem;
+        padding: 0.5rem 0;
+    }
+    
+    .comment-actions {
+        display: flex;
+        gap: 1rem;
+    }
+    
+    .action-btn {
+        padding: 0.5rem 1rem;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        background: white;
+        color: #666;
+        text-decoration: none;
+        font-size: 0.9rem;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    
+    .action-btn:hover {
+        border-color: #667eea;
+        color: #667eea;
+    }
+    
+    .view-btn:hover {
+        background: #667eea;
+        color: white;
+        border-color: #667eea;
+    }
+    
+    .delete-btn {
+        color: #dc3545;
+        border-color: #dc3545;
+    }
+    
+    .delete-btn:hover {
+        background: #dc3545;
+        color: white;
+    }
+    
+    .empty-inbox {
+        text-align: center;
+        padding: 4rem 2rem;
+    }
+    
+    .empty-icon {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+    }
+    
+    .empty-inbox p {
+        color: #999;
+        font-size: 1.1rem;
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,509 @@
+{% extends "base.html" %}
+
+{% block title %}{{ post.title }} - 我的博客{% endblock %}
+
+{% block content %}
+<article class="post-detail">
+    <h1>{{ post.title }}</h1>
+    
+    <div class="post-meta-info">
+        <div class="meta-row">
+            <span class="meta-item">
+                <span class="meta-icon">📅</span>
+                <span class="meta-label">发布于</span>
+                <span class="meta-value">{{ post.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+            </span>
+            
+            {% if post.updated_at != post.created_at %}
+            <span class="meta-item">
+                <span class="meta-icon">🔄</span>
+                <span class="meta-label">更新于</span>
+                <span class="meta-value">{{ post.updated_at.strftime('%Y-%m-%d %H:%M') }}</span>
+            </span>
+            {% endif %}
+            
+            <span class="meta-item">
+                <span class="meta-icon">✍️</span>
+                <span class="meta-label">作者</span>
+                <span class="meta-value">{{ post.author.username }}</span>
+            </span>
+        </div>
+        
+        {% if post.category %}
+        <div class="meta-row category-row">
+            <span class="meta-category">
+                <span class="category-icon">📂</span>
+                <span class="category-name">{{ post.category.name }}</span>
+            </span>
+        </div>
+        {% endif %}
+        
+        {% if post.tags %}
+        <div class="tags">
+            {% for tag in post.tag_list %}
+            <a href="{{ url_for('posts_by_tag', tag=tag) }}" class="tag"># {{ tag }}</a>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    
+    <div class="post-content markdown-body">
+        {{ post.content | markdown | safe }}
+    </div>
+    
+    {% if current_user.is_authenticated and current_user.id == post.author_id %}
+    <div class="post-actions">
+        <a href="{{ url_for('edit_post', post_id=post.id) }}" class="btn btn-edit">编辑文章</a>
+        <form method="POST" action="{{ url_for('delete_post', post_id=post.id) }}" style="display:inline;" onsubmit="return confirm('确定要删除这篇文章吗？')">
+            <button type="submit" class="btn btn-delete">删除文章</button>
+        </form>
+    </div>
+    {% endif %}
+</article>
+
+<section class="comments-section">
+    <h2>💬 评论 ({{ comments|length }})</h2>
+    
+    <form method="POST" action="{{ url_for('add_comment', post_id=post.id) }}" class="comment-form" id="commentForm">
+        <input type="hidden" name="parent_id" id="parentId" value="">
+        <div id="replyToInfo" style="display:none; background:#e3f2fd; padding:10px; border-radius:4px; margin-bottom:15px;">
+            <span>回复：<strong id="replyToName"></strong></span>
+            <button type="button" onclick="cancelReply()" style="float:right; background:none; border:none; color:#667eea; cursor:pointer;">取消回复</button>
+        </div>
+        
+        {% if not current_user.is_authenticated %}
+        <div class="form-group">
+            <label for="author_name">昵称 *</label>
+            <input type="text" id="author_name" name="author_name" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="author_email">邮箱 *</label>
+            <input type="email" id="author_email" name="author_email" required>
+        </div>
+        {% else %}
+        <input type="hidden" name="author_name" value="{{ current_user.username }}">
+        <input type="hidden" name="author_email" value="{{ current_user.email }}">
+        {% endif %}
+        
+        <div class="form-group">
+            <label for="content">评论内容 *</label>
+            <textarea id="content" name="content" rows="5" required placeholder="写下你的评论..."></textarea>
+        </div>
+        
+        <button type="submit" class="btn">发表评论</button>
+    </form>
+    
+    <div class="comments-list">
+        {% if comments %}
+            {% for comment in comments %}
+                {% include 'comment_item.html' %}
+            {% endfor %}
+        {% else %}
+            <p class="no-comments">暂无评论，快来发表第一条评论吧！</p>
+        {% endif %}
+    </div>
+</section>
+
+<style>
+    .post-detail {
+        background: white;
+        padding: 3rem;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        margin-bottom: 2rem;
+    }
+    
+    .post-detail h1 {
+        font-size: 2.5rem;
+        margin-bottom: 1.5rem;
+        color: #333;
+    }
+    
+    /* 文章元信息 */
+    .post-meta-info {
+        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        padding: 1.5rem;
+        border-radius: 8px;
+        margin-bottom: 2rem;
+    }
+    
+    .meta-row {
+        display: flex;
+        gap: 1.5rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.8rem;
+    }
+    
+    .meta-row:last-child {
+        margin-bottom: 0;
+    }
+    
+    .meta-item {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: 0.95rem;
+        color: #555;
+    }
+    
+    .meta-icon {
+        font-size: 1.1rem;
+    }
+    
+    .meta-label {
+        color: #777;
+    }
+    
+    .meta-value {
+        font-weight: 600;
+        color: #333;
+    }
+    
+    /* 分类显示 */
+    .category-row {
+        padding-top: 0.8rem;
+        border-top: 1px dashed rgba(0,0,0,0.1);
+    }
+    
+    .meta-category {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 0.5rem 1.2rem;
+        border-radius: 20px;
+        font-weight: 600;
+        font-size: 0.95rem;
+        box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+    }
+    
+    .category-icon {
+        font-size: 1.1rem;
+    }
+    
+    /* Markdown 样式 */
+    .markdown-body {
+        font-size: 1.1rem;
+        line-height: 2;
+        margin: 2rem 0;
+        color: #444;
+    }
+    
+    .markdown-body h1, .markdown-body h2, .markdown-body h3, 
+    .markdown-body h4, .markdown-body h5, .markdown-body h6 {
+        margin-top: 1.5rem;
+        margin-bottom: 1rem;
+        font-weight: bold;
+        color: #333;
+    }
+    
+    .markdown-body h1 { font-size: 2em; border-bottom: 2px solid #eee; padding-bottom: 0.5rem; }
+    .markdown-body h2 { font-size: 1.7em; border-bottom: 1px solid #eee; padding-bottom: 0.4rem; }
+    .markdown-body h3 { font-size: 1.4em; }
+    .markdown-body h4 { font-size: 1.2em; }
+    
+    .markdown-body p {
+        margin: 1rem 0;
+    }
+    
+    .markdown-body ul, .markdown-body ol {
+        margin: 1rem 0;
+        padding-left: 2rem;
+    }
+    
+    .markdown-body li {
+        margin: 0.5rem 0;
+    }
+    
+    .markdown-body code {
+        background: #f6f8fa;
+        padding: 0.2rem 0.4rem;
+        border-radius: 3px;
+        font-family: 'Courier New', monospace;
+        font-size: 0.9em;
+    }
+    
+    .markdown-body pre {
+        background: #f6f8fa;
+        padding: 1rem;
+        border-radius: 5px;
+        overflow-x: auto;
+        margin: 1rem 0;
+    }
+    
+    .markdown-body pre code {
+        background: none;
+        padding: 0;
+    }
+    
+    .markdown-body blockquote {
+        border-left: 4px solid #667eea;
+        padding-left: 1rem;
+        margin: 1rem 0;
+        color: #666;
+        font-style: italic;
+    }
+    
+    .markdown-body a {
+        color: #667eea;
+        text-decoration: none;
+    }
+    
+    .markdown-body a:hover {
+        text-decoration: underline;
+    }
+    
+    .markdown-body img {
+        max-width: 100%;
+        height: auto;
+        border-radius: 4px;
+        margin: 1rem 0;
+    }
+    
+    .markdown-body table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 1rem 0;
+    }
+    
+    .markdown-body th, .markdown-body td {
+        border: 1px solid #ddd;
+        padding: 0.5rem 1rem;
+        text-align: left;
+    }
+    
+    .markdown-body th {
+        background: #f6f8fa;
+        font-weight: bold;
+    }
+    
+    /* 标签样式 */
+    .tags {
+        display: flex;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+        padding-top: 0.8rem;
+        border-top: 1px dashed rgba(0,0,0,0.1);
+    }
+    
+    .tag {
+        background: white;
+        color: #667eea;
+        padding: 0.4rem 1rem;
+        border-radius: 15px;
+        font-size: 0.9rem;
+        text-decoration: none;
+        border: 2px solid #667eea;
+        transition: all 0.3s;
+        font-weight: 500;
+    }
+    
+    .tag:hover {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+    }
+    
+    .comments-section {
+        background: white;
+        padding: 2rem;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .comments-section h2 {
+        margin-bottom: 1.5rem;
+    }
+    
+    .comment-form {
+        margin-bottom: 2rem;
+    }
+    
+    .form-group {
+        margin-bottom: 1rem;
+    }
+    
+    .form-group label {
+        display: block;
+        margin-bottom: 0.5rem;
+        font-weight: bold;
+    }
+    
+    .form-group input,
+    .form-group textarea {
+        width: 100%;
+        padding: 0.8rem;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 1rem;
+    }
+    
+    .form-group textarea {
+        resize: vertical;
+    }
+    
+    .comments-list {
+        margin-top: 2rem;
+    }
+    
+    .comment {
+        padding: 1.5rem;
+        border-bottom: 1px solid #eee;
+    }
+    
+    .comment:last-child {
+        border-bottom: none;
+    }
+    
+    .comment-header {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 0.5rem;
+    }
+    
+    .comment-date {
+        color: #999;
+        font-size: 0.9rem;
+    }
+    
+    .comment-content {
+        color: #555;
+        line-height: 1.8;
+    }
+    
+    .no-comments {
+        text-align: center;
+        color: #999;
+        padding: 2rem;
+    }
+    
+    .btn {
+        display: inline-block;
+        padding: 0.8rem 1.5rem;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        text-decoration: none;
+        border-radius: 4px;
+        border: none;
+        cursor: pointer;
+        font-size: 1rem;
+    }
+    
+    .btn:hover {
+        opacity: 0.9;
+    }
+    
+    .btn-edit {
+        background: #667eea;
+    }
+    
+    .btn-delete {
+        background: #dc3545;
+    }
+    
+    .post-actions {
+        margin-top: 2rem;
+        padding-top: 2rem;
+        border-top: 1px solid #eee;
+    }
+    
+    /* 评论回复按钮 */
+    .comment-actions {
+        margin-top: 0.8rem;
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+    }
+    
+    .reply-btn, .delete-comment-btn {
+        background: none;
+        border: none;
+        color: #667eea;
+        cursor: pointer;
+        font-size: 0.9rem;
+        padding: 0;
+    }
+    
+    .reply-btn:hover, .delete-comment-btn:hover {
+        color: #764ba2;
+        text-decoration: underline;
+    }
+    
+    .delete-comment-btn {
+        color: #dc3545;
+    }
+    
+    .delete-comment-btn:hover {
+        color: #c82333;
+    }
+    
+    /* 嵌套评论 */
+    .comment-replies {
+        margin-left: 2rem;
+        margin-top: 1rem;
+        padding-left: 1.5rem;
+        border-left: 3px solid #eee;
+    }
+    
+    .reply-indicator {
+        color: #667eea;
+        font-size: 0.85rem;
+        margin-bottom: 0.5rem;
+    }
+</style>
+
+<script>
+// 回复评论功能
+function replyTo(commentId, authorName) {
+    document.getElementById('parentId').value = commentId;
+    document.getElementById('replyToName').textContent = authorName;
+    document.getElementById('replyToInfo').style.display = 'block';
+    document.getElementById('content').focus();
+}
+
+// 取消回复
+function cancelReply() {
+    document.getElementById('parentId').value = '';
+    document.getElementById('replyToInfo').style.display = 'none';
+    document.getElementById('content').value = '';
+}
+
+// 展开/折叠回复
+function toggleReplies(commentId) {
+    const repliesContainer = document.querySelector(`.comment-replies[data-comment-id="${commentId}"]`);
+    if (!repliesContainer) return;
+    
+    const hiddenReplies = repliesContainer.querySelectorAll('.reply-item[style*="display:none"]');
+    const expandBtn = repliesContainer.querySelector('.expand-replies-btn');
+    const expandText = expandBtn.querySelector('.expand-text');
+    const collapseText = expandBtn.querySelector('.collapse-text');
+    
+    // 判断当前是展开还是折叠状态
+    if (hiddenReplies.length > 0) {
+        // 展开所有回复
+        repliesContainer.querySelectorAll('.reply-item').forEach(item => {
+            item.style.display = 'block';
+        });
+        expandText.style.display = 'none';
+        collapseText.style.display = 'inline';
+        expandBtn.classList.add('expanded');
+    } else {
+        // 折叠超过3条的回复
+        const allReplies = repliesContainer.querySelectorAll('.reply-item');
+        allReplies.forEach((item, index) => {
+            if (index >= 3) {
+                item.style.display = 'none';
+            } else {
+                item.style.display = 'block';
+            }
+        });
+        expandText.style.display = 'inline';
+        collapseText.style.display = 'none';
+        expandBtn.classList.remove('expanded');
+    }
+}
+</script>
+{% endblock %}
